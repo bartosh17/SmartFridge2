@@ -11,20 +11,18 @@ void handleSensors();
 void handleLogic();
 
 void setup() {
-  Serial.begin(115200);
+    setupInterface();
+    showStatus("Start systemu", "Inicjalizacja");
+    delay(2000);
 
-  setupInterface();
-  showStatus("Start systemu...", "Inicjalizacja...");
-  delay(2000);
+    setupSensors();
+    setupNetwork();
 
-  setupSensors();
-  setupNetwork();
-
-  showStatus("GOTOWY", "Czekam na EAN");
+    showStatus("GOTOWY", "Czekam na EAN");
 }
 
 void loop() {
-  handleNetwork(); 
-  handleSensors(); 
-  handleLogic();   
+    handleNetwork();
+    handleSensors();
+    handleLogic();
 }
