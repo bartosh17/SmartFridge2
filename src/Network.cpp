@@ -9,6 +9,9 @@
 #include <WebServer.h> 
 #include "WebPage.h" 
 
+// Pozwalamy network.cpp pisac na ekranie i w konsoli (funkcja z interface.cpp)
+extern void showStatus(String l1, String l2);
+
 WebServer server(80);
 String incomingWebEan = ""; 
 bool newEanAvailable = false;
@@ -32,6 +35,9 @@ void handleWebScan() {
         confirmHtml += "<p><a href='/'>SKANUJ KOLEJNY</a></p></body></html>";
         
         server.send(200, "text/html", confirmHtml);
+        
+        Serial.println("[WEB] Odebrano kod EAN: " + incomingWebEan);
+
     } else {
         server.send(200, "text/html", "<html><body><h2 style='color:red'>Blad: Kod musi miec 13 znakow!</h2><a href='/'>Wroc</a></body></html>");
     }
@@ -42,19 +48,40 @@ void handleWebScan() {
 
 void setupNetwork() {
   WiFi.mode(WIFI_STA);
+  
+  showStatus("Laczenie WiFi...", String(WIFI_SSID));
+  
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   
   int tries = 0;
-  while (WiFi.status() != WL_CONNECTED && tries < 20) {
+  while (WiFi.status() != WL_CONNECTED && tries < 30) {
     delay(500);
+    Serial.print("."); 
     tries++;
   }
+  Serial.println(); 
 
   if (WiFi.status() == WL_CONNECTED) {
+    showStatus("WiFi OK", WiFi.localIP().toString());
+    
+    // Logowanie szczegółów sieci
+    Serial.print("[NET] IP: "); Serial.println(WiFi.localIP());
+    Serial.print("[NET] Maska: "); Serial.println(WiFi.subnetMask());
+    Serial.print("[NET] Brama: "); Serial.println(WiFi.gatewayIP());
+    Serial.print("[NET] Sila sygnalu (RSSI): "); Serial.print(WiFi.RSSI()); Serial.println(" dBm");
+
+    delay(2000); 
+
     SinricPro.begin(SINRIC_API_KEY, SINRIC_SECRET);
     server.on("/", handleRoot);
     server.on("/scan", handleWebScan);
     server.begin();
+    
+    Serial.println("[NET] Serwer HTTP i SinricPro uruchomione");
+  } else {
+    showStatus("Blad WiFi!", "Restart...");
+    delay(5000);
+    ESP.restart();
   }
 }
 
@@ -82,28 +109,51 @@ bool checkDatabase(String ean, String &nameOut, String &daysOut) {
 
   String url = String(GOOGLE_SHEET_URL) + "?action=check&ean=" + ean;
   
+  Serial.println("[HTTPS] Pytam Google Sheets (Cache)...");
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS); 
+
   http.begin(client, url);
   int httpCode = http.GET();
+  
   bool found = false;
 
   if (httpCode == 200) {
+    String payload = http.getString();
+    // Debug: zobaczysz co dokładnie przyszło
+    Serial.print("[DEBUG] JSON: "); Serial.println(payload);
+
     JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, *http.getStreamPtr());
+    DeserializationError error = deserializeJson(doc, payload);
 
     if (!error) {
       found = doc["found"];
       if (found) {
-        const char* n = doc["name"];
-        const char* d = doc["days"];
-        nameOut = String(n);
-        daysOut = String(d);
+        // --- TU BYŁ BŁĄD, A TU JEST POPRAWKA ---
+        
+        // 1. Nazwa to zazwyczaj tekst, ale dla pewności używamy .as<String>()
+        nameOut = doc["name"].as<String>();
+        
+        // 2. Dni to często LICZBA w Excelu/Sheets. 
+        // .as<String>() bezpiecznie zamieni liczbę 13 na napis "13"
+        daysOut = doc["days"].as<String>();
+        
+        // ----------------------------------------
+
+        Serial.println("[HTTPS] Znaleziono w cache: " + nameOut);
+        Serial.println("[HTTPS] Dni: " + daysOut);
+      } else {
+        Serial.println("[HTTPS] Nie ma w cache");
       }
+    } else {
+      Serial.print("[HTTPS] Blad JSON: "); Serial.println(error.c_str());
     }
+  } else {
+    Serial.print("[HTTPS] Blad polaczenia: "); Serial.println(httpCode);
   }
+  
   http.end();
   return found;
 }
-
 String getProductName(String ean) {
   if (WiFi.status() != WL_CONNECTED) return "Produkt " + ean;
 
@@ -111,20 +161,55 @@ String getProductName(String ean) {
   client.setInsecure();
   
   HTTPClient http;
+  // Uzywamy filtru serwera ?fields=product_name
   String url = "https://world.openfoodfacts.org/api/v0/product/" + ean + ".json?fields=product_name";
+  
+  Serial.println("[HTTPS] Pytam OpenFoodFacts...");
+  Serial.println("[HTTPS] URL: " + url);
+
+  // ZABEZPIECZENIE: Obsluga przekierowan (301/302)
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   
   http.begin(client, url);
   int httpCode = http.GET();
+  Serial.print("[HTTPS] OFF Kod odpowiedzi: "); Serial.println(httpCode);
+
   String nazwa = "Nieznany";
 
   if (httpCode == 200) {
-    JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, *http.getStreamPtr());
+    // KROK DIAGNOSTYCZNY: Pobieramy caly tekst odpowiedzi
+    String payload = http.getString();
     
-    if (!error) {
-      const char* n = doc["product"]["product_name"];
-      if (n) nazwa = String(n);
+    // Wypiszmy to w konsoli - to nam powie WSZYSTKO
+    Serial.print("[DEBUG] Payload: "); 
+    Serial.println(payload);
+
+    if (payload.length() > 0) {
+        JsonDocument doc;
+        DeserializationError error = deserializeJson(doc, payload);
+        
+        if (!error) {
+          // Sprawdzamy czy w ogole produkt istnieje (status 1 = znaleziono, 0 = nie znaleziono)
+          // Czasami OFF zwraca JSON, ale z informacja ze nie ma produktu
+          if (doc.containsKey("product")) {
+              const char* n = doc["product"]["product_name"];
+              if (n) {
+                nazwa = String(n);
+                Serial.println("[HTTPS] Znaleziono nazwe: " + nazwa);
+              } else {
+                Serial.println("[HTTPS] JSON OK, ale pole 'product_name' jest puste (null)");
+              }
+          } else {
+              Serial.println("[HTTPS] JSON OK, ale brak obiektu 'product' (prawdopodobnie bledny EAN)");
+          }
+        } else {
+            Serial.print("[HTTPS] Blad parsowania JSON: "); Serial.println(error.c_str());
+        }
+    } else {
+        Serial.println("[HTTPS] Blad: Odebrano pusty ciag znakow!");
     }
+  } else {
+      Serial.print("[HTTPS] Blad HTTP OFF: "); Serial.println(httpCode);
   }
   
   http.end();
@@ -141,8 +226,20 @@ void sendToGoogleSheets(String ean, String nazwa, String dni) {
   String fullUrl = String(GOOGLE_SHEET_URL) + "?action=add&ean=" + ean + "&nazwa=" + nazwa + "&dni=" + dni;
   fullUrl.replace(" ", "%20");
   
+  Serial.println("[HTTPS] Wysylanie danych (SAVE)...");
+
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  
   http.begin(client, fullUrl);
-  http.GET();
+  int httpCode = http.GET();
+  
+  Serial.print("[HTTPS] Kod zapisu: "); Serial.println(httpCode);
+  if (httpCode == 200 || httpCode == 302) {
+      Serial.println("[HTTPS] Zapis zakonczony sukcesem");
+  } else {
+      Serial.println("[HTTPS] Mozliwy blad zapisu!");
+  }
+  
   http.end();
 }
 
