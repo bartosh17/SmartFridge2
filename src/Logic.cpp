@@ -20,7 +20,6 @@ char keys[ROWS][COLS] = {
 
 byte rowPins[ROWS] = {K_ROW1, K_ROW2, K_ROW3, K_ROW4}; 
 byte colPins[COLS] = {K_COL1, K_COL2, K_COL3, K_COL4}; 
-
 Keypad kpd = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 
 enum AppState { STATE_IDLE, STATE_WAIT_DAYS, STATE_CONFIRM_DB, STATE_MESSAGE };
@@ -31,9 +30,6 @@ String currentName = "";
 String inputDays = "";
 unsigned long stateTimer = 0;
 const unsigned long MESSAGE_DURATION = 2000;
-
-void setupLogic() {
-}
 
 void goToMessageState(String line1, String line2) {
     showStatus(line1, line2);
@@ -50,22 +46,22 @@ void handleLogic() {
       if (getWebEan(tempEan)) {
         currentEan = tempEan;
         
-        showStatus("Baza danych...", "Sprawdzam");
+        showStatus("Szukam w", "zapisanych...");
         String dbName, dbDays;
         
         if (checkDatabase(currentEan, dbName, dbDays)) {
            currentName = dbName;
            inputDays = dbDays;
            
-           showStatus(currentName, "Dni:" + inputDays + " OK? #");
+           showStatus(currentName, "Ważny " + inputDays + " dni OK?");
            stateTimer = millis();
            currentState = STATE_CONFIRM_DB;
         } 
         else {
-           showStatus("Szukam w sieci", "OpenFoodFacts");
+           showStatus("Nowy produkt", "Rozpoznawanie...");          
            currentName = getProductName(currentEan);
            
-           showStatus(currentName, "Ile dni?");
+           showStatus(currentName, "Ile dni ważny?");
            inputDays = "";
            stateTimer = millis();
            currentState = STATE_WAIT_DAYS;
@@ -75,23 +71,23 @@ void handleLogic() {
 
     case STATE_CONFIRM_DB:
       if (millis() - stateTimer > 30000) {
-        goToMessageState("Timeout", "Anulowano");
+        goToMessageState("Nie potwierdzono", "Skanuj ponownie");
         return;
       }
       
       if (key == '#') {
-          showStatus("Aktualizacja...", "");
+          showStatus("Dodaje produkt", "do zapisanych...");
           sendToGoogleSheets(currentEan, currentName, inputDays);
-          goToMessageState("Zapisano!", "Baza zaktualiz.");
+          goToMessageState("Zapisano!", "Produkt w bazie");
       } 
       else if (key == '*') {
-          goToMessageState("Anulowano", "Przez uzytk.");
+          goToMessageState("Anulowano", "");
       }
       break;
 
     case STATE_WAIT_DAYS:
       if (millis() - stateTimer > 30000) {
-        goToMessageState("Timeout", "Anulowano");
+        goToMessageState("Nie wpisano dni", "Skanuj ponownie");
         return;
       }
 
@@ -100,15 +96,15 @@ void handleLogic() {
         
         if (key >= '0' && key <= '9') {
           inputDays += key;
-          showStatus("Dni: " + inputDays, "Zatwierdz #");
+          showStatus("Ważny " + inputDays + " dni", "Zatwierdz #");
         }
         else if (key == '#') {
-          showStatus("Wysylanie...", "");
+          showStatus("Zapisuje okres", "przydatnosci...");
           sendToGoogleSheets(currentEan, currentName, inputDays);
-          goToMessageState("Dodano nowy!", "Zapisano w bazie");
+          goToMessageState("Zapisano!", "Produkt w bazie");
         }
         else if (key == '*') {
-          goToMessageState("Anulowano", "Przez uzytk.");
+          goToMessageState("Anulowano", "Skanuj ponownie");
         }
       }
       break;

@@ -6,8 +6,6 @@ void setupInterface();
 void showStatus(String line1, String line2);
 void setupSensors();
 void setupNetwork();
-void setupLogic();
-
 void handleNetwork();
 void handleSensors();
 void handleLogic();
@@ -21,7 +19,6 @@ void setup() {
 
   setupSensors();
   setupNetwork();
-  setupLogic();
 
   showStatus("GOTOWY", "Czekam na EAN");
 }
