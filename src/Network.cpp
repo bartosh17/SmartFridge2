@@ -20,19 +20,25 @@ void handleRoot() {
 }
 
 void handleWebScan() {
-    if (!server.hasArg("ean")) {
-        server.send(400, "text/plain", "Blad: Brak argumentu EAN");
-        return;
-    }
-
-    incomingWebEan = server.arg("ean");
-    incomingWebEan.trim();
-
-    if (incomingWebEan.length() == 13) {
-        newEanAvailable = true;
-        server.send(200, "text/html", getConfirmPage(incomingWebEan));
+    if (server.hasArg("ean")) {
+        incomingWebEan = server.arg("ean");
+        incomingWebEan.trim();
+        
+        if (incomingWebEan.length() == 13) {
+            newEanAvailable = true;
+            
+            String confirmHtml = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{font-family:sans-serif;text-align:center;margin-top:50px;} .ok{color:green;}</style></head><body>";
+            confirmHtml += "<h1 class='ok'>Odebrano EAN-13</h1>";
+            confirmHtml += "<h2>" + incomingWebEan + "</h2>";
+            confirmHtml += "<p>Sprawdzam baze danych...</p>";
+            confirmHtml += "<p><a href='/'>SKANUJ KOLEJNY</a></p></body></html>";
+            
+            server.send(200, "text/html", confirmHtml);
+        } else {
+            server.send(200, "text/html", "<html><body><h2 style='color:red'>Blad: Kod musi miec 13 znakow!</h2><a href='/'>Wroc</a></body></html>");
+        }
     } else {
-        server.send(200, "text/html", getErrorPage("Kod musi miec 13 znakow!"));
+        server.send(400, "text/plain", "Blad: Brak argumentu EAN");
     }
 }
 
@@ -88,8 +94,8 @@ bool checkDatabase(String ean, String &nameOut, String &daysOut) {
 
     String url = String(GOOGLE_SHEET_URL) + "?action=check&ean=" + ean;
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS); 
+
     http.begin(client, url);
-    
     int httpCode = http.GET();
     bool found = false;
 
