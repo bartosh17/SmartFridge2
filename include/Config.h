@@ -13,7 +13,7 @@
 #define DEV_ID_MQ135    "6964d6ee21c7ee0f7e59b305"
 
 // --- Data Logging ---
-#define GOOGLE_SHEET_URL "https://script.google.com/macros/s/AKfycbyfUHF4fP1DnJtNzhGmUHQlN2Wm4Ezspe6rONO-EF8aawUNAnUUFwprTuKuQxACYgX6IA/exec"
+#define GOOGLE_SHEET_URL "https://script.google.com/macros/s/AKfycbxcNTDxBSqOynl2YAisz7MtITFHLURUWAIKomq69ZGViVrx5p0lCnbKz_pLxAVkIJ3x/exec"
 
 // --- Display Settings ---
 #define PIN_SDA 21
