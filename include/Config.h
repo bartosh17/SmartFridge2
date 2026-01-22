@@ -2,8 +2,8 @@
 #define CONFIG_H
 
 // --- Network & Connectivity ---
-#define WIFI_SSID       "Xiaomi 14T"
-#define WIFI_PASS       "twojstarywrowie"
+#define WIFI_SSID       "Samsung S24"
+#define WIFI_PASS       "zambrz3255"
 #define BT_DEVICE_NAME  "SmartFridge"
 
 // --- IoT Platform  ---
@@ -13,7 +13,7 @@
 #define DEV_ID_MQ135    "6964d6ee21c7ee0f7e59b305"
 
 // --- Data Logging ---
-#define GOOGLE_SHEET_URL "https://script.google.com/macros/s/AKfycbxcNTDxBSqOynl2YAisz7MtITFHLURUWAIKomq69ZGViVrx5p0lCnbKz_pLxAVkIJ3x/exec"
+#define GOOGLE_SHEET_URL "https://script.google.com/macros/s/AKfycbyhE3m9WoR2b1oj-ildad6SiMgmg2OB2yO3BxThQ0x_e6sf_BtPubf4L0510wJRIOS8TA/exec"
 
 // --- Display Settings ---
 #define PIN_SDA 21

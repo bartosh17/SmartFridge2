@@ -7,7 +7,7 @@ void showStatus(String l1, String l2);
 bool getWebEan(String &eanOut);
 bool checkDatabase(String ean, String &nameOut, String &daysOut);
 String getProductName(String ean);
-void sendToGoogleSheets(String ean, String nazwa, String dni);
+void sendToGoogleSheets(String ean, String nazwa, String dni, String mode);
 
 const byte ROWS = 4;
 const byte COLS = 4;
@@ -22,7 +22,7 @@ byte rowPins[ROWS] = {K_ROW1, K_ROW2, K_ROW3, K_ROW4};
 byte colPins[COLS] = {K_COL1, K_COL2, K_COL3, K_COL4};
 Keypad kpd = Keypad(makeKeymap(keys), rowPins, colPins, ROWS, COLS);
 
-enum AppState { STATE_IDLE, STATE_WAIT_DAYS, STATE_CONFIRM_DB, STATE_MESSAGE };
+enum AppState { STATE_IDLE, STATE_SELECT_MODE, STATE_WAIT_DAYS, STATE_CONFIRM_DB, STATE_MESSAGE };
 AppState currentState = STATE_IDLE;
 
 String currentEan = "";
@@ -45,9 +45,22 @@ void handleLogic() {
             String tempEan;
             if (getWebEan(tempEan)) {
                 currentEan = tempEan;
+                showStatus("A: Dodaj (+)", "B: Usun (-)");
+                stateTimer = millis();
+                currentState = STATE_SELECT_MODE;
+            }
+        } break;
+
+        case STATE_SELECT_MODE:
+            if (millis() - stateTimer > 15000) {
+                goToMessageState("Czas minal", "");
+                return;
+            }
+
+            if (key == 'A' || key == '1') {
                 showStatus("Szukam w", "zapisanych...");
-                
                 String dbName, dbDays;
+                
                 if (checkDatabase(currentEan, dbName, dbDays)) {
                     currentName = dbName;
                     inputDays = dbDays;
@@ -55,15 +68,26 @@ void handleLogic() {
                     stateTimer = millis();
                     currentState = STATE_CONFIRM_DB;
                 } else {
-                    showStatus("Nowy produkt", "Rozpoznawanie...");
+                    showStatus("Nowy produkt", "Pobieram dane...");
                     currentName = getProductName(currentEan);
                     showStatus(currentName, "Ile dni wazny?");
                     inputDays = "";
                     stateTimer = millis();
                     currentState = STATE_WAIT_DAYS;
                 }
+            } 
+            else if (key == 'B' || key == '2') {
+                showStatus("Usuwanie...", "Czekaj");
+                String dbName, dummy;
+                if(checkDatabase(currentEan, dbName, dummy)) {
+                    currentName = dbName;
+                } else {
+                    currentName = getProductName(currentEan);
+                }
+                sendToGoogleSheets(currentEan, currentName, "0", "OUT");
+                goToMessageState("Usunieto -1", currentName);
             }
-        } break;
+            break;
 
         case STATE_CONFIRM_DB:
             if (millis() - stateTimer > 30000) {
@@ -72,9 +96,9 @@ void handleLogic() {
             }
 
             if (key == '#') {
-                showStatus("Aktualizuje ", "ilosc...");
-                sendToGoogleSheets(currentEan, currentName, inputDays);
-                goToMessageState("Zapisano!", "Produkt w bazie");
+                showStatus("Dodaje +1", "Zapisywanie...");
+                sendToGoogleSheets(currentEan, currentName, inputDays, "IN");
+                goToMessageState("Zapisano!", "Stan: +1");
             } else if (key == '*') {
                 goToMessageState("Anulowano", "");
             }
@@ -92,9 +116,9 @@ void handleLogic() {
                     inputDays += key;
                     showStatus("Wazny " + inputDays + " dni", "Zatwierdz #");
                 } else if (key == '#') {
-                    showStatus("Zapisuje okres", "przydatnosci...");
-                    sendToGoogleSheets(currentEan, currentName, inputDays);
-                    goToMessageState("Zapisano!", "Produkt w bazie");
+                    showStatus("Dodaje +1", "Zapisywanie...");
+                    sendToGoogleSheets(currentEan, currentName, inputDays, "IN");
+                    goToMessageState("Zapisano!", "Stan: +1");
                 } else if (key == '*') {
                     goToMessageState("Anulowano", "Skanuj ponownie");
                 }

@@ -150,7 +150,7 @@ String getProductName(String ean) {
     return nazwa;
 }
 
-void sendToGoogleSheets(String ean, String nazwa, String dni) {
+void sendToGoogleSheets(String ean, String nazwa, String dni, String mode) {
     if (WiFi.status() != WL_CONNECTED) {
         return;
     }
@@ -159,7 +159,7 @@ void sendToGoogleSheets(String ean, String nazwa, String dni) {
     WiFiClientSecure client;
     client.setInsecure();
 
-    String fullUrl = String(GOOGLE_SHEET_URL) + "?action=add&ean=" + ean + "&nazwa=" + nazwa + "&dni=" + dni;
+    String fullUrl = String(GOOGLE_SHEET_URL) + "?action=update&ean=" + ean + "&nazwa=" + nazwa + "&dni=" + dni + "&mode=" + mode;
     fullUrl.replace(" ", "%20");
     
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
