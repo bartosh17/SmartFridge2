@@ -72,7 +72,7 @@ void handleLogic() {
             }
 
             if (key == '#') {
-                showStatus("Dodaje produkt", "do zapisanych...");
+                showStatus("Aktualizuje ", "ilosc...");
                 sendToGoogleSheets(currentEan, currentName, inputDays);
                 goToMessageState("Zapisano!", "Produkt w bazie");
             } else if (key == '*') {
@@ -105,7 +105,7 @@ void handleLogic() {
             if (millis() - stateTimer > MESSAGE_DURATION) {
                 currentState = STATE_IDLE;
                 String ipDisplay = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "Brak WiFi";
-                showStatus("GOTOWY", ipDisplay);
+                showStatus("Skanuj Ean", ipDisplay);
             }
             break;
     }

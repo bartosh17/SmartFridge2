@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "Config.h"
 #include <Wire.h>
+#include <WiFi.h>
 
 void setupInterface();
 void showStatus(String line1, String line2);
@@ -18,7 +19,7 @@ void setup() {
     setupSensors();
     setupNetwork();
 
-    showStatus("GOTOWY", "Czekam na EAN");
+    showStatus("Skanuj Ean", WiFi.localIP().toString());
 }
 
 void loop() {
